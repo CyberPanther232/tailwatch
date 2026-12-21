@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+<h1>Devices</h1>
+
+{% if flash %}
+<p class="notice {{ 'ok' if flash[0] == 'ok' else 'bad' }}">{{ flash[1] }}</p>
+{% endif %}
+
+<form class="filters" method="get" action="/devices">
+  <label class="wide">Device name or node ID
+    <input type="text" name="q" value="{{ q }}" placeholder="web1 or nXXXXXXXX">
+  </label>
+  <div class="actions">
+    <button>Filter</button>
+    <button class="primary" formaction="/devices/select">Open device</button>
+  </div>
+</form>
+
+<p class="count">
+  {{ rows|length }} of {{ total }} device{{ "" if total == 1 else "s" }}{% if q %} match "{{ q }}"{% endif %}.
+  {% if not api_enabled %}Device details come from the Tailscale API, which is not configured
+  (set <code>TS_OAUTH_CLIENT_ID</code> and <code>TS_OAUTH_CLIENT_SECRET</code>).{% endif %}
+</p>
+
+<table>
+  <tr><th>Name</th><th>Node ID</th><th>OS</th><th>Last seen (UTC)</th><th>Source</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="/devices/{{ r.node_id|urlencode }}">{{ r.name }}</a></td>
+    <td><code>{{ r.node_id }}</code></td>
+    <td>{{ r.os or "—" }}</td>
+    <td class="nowrap">{{ r.last_seen or "—" }}</td>
+    <td><span class="tag">{{ r.source }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">No devices match.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

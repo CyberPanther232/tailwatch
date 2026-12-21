@@ -1,0 +1,49 @@
+services:
+  # Tailscale sidecar: joins the tailnet as "tailwatch" and serves the app over
+  # HTTPS at https://tailwatch.<your-tailnet>.ts.net (see tailscale/serve.json).
+  # The audit container shares this container's network namespace.
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: tailwatch
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in .env (auth key or OAuth client secret for tag:docker)}
+      TS_EXTRA_ARGS: --advertise-tags=$TS_ADVERTISE_TAGS
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ACCEPT_DNS: "true"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    ports:
+      - "8000:8000"   # plain-http access on the host; remove once the tailnet URL works
+    restart: unless-stopped
+
+  audit:
+    build: .
+    env_file: .env
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    # tsrecorder writes recordings readable by their owner only. The app runs as
+    # root with one capability, DAC_OVERRIDE, so it can read them and write
+    # ./data whoever owns those files. The recordings mount is read-only.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RECORDINGS_DIR: /recorder/recordings   # tsrecorder's --dst inside the mount
+      DATABASE_URL: sqlite:////srv/data/tsaudit.db
+      WAZUH_LOG_PATH: /srv/data/wazuh/tailscale-ssh.json
+      TS_AUTHKEY: ""   # only the sidecar needs it
+    volumes:
+      - /opt/tsrecorder:/recorder:ro
+      - ./data:/srv/data   # the Wazuh agent tails ./data/wazuh/
+      # Sharing the sidecar's network namespace leaves this container without a
+      # usable resolver (and compose rejects a "dns:" key alongside
+      # network_mode: service:), so supply one. Needed to reach a Wazuh manager
+      # or any other host by its tailnet name. See tailscale/resolv.conf.
+      - ./tailscale/resolv.conf:/etc/resolv.conf:ro
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:

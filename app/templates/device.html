@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ device_name }}{% endblock %}
+{% block content %}
+<h1>{{ device_name }}</h1>
+<p class="muted"><a href="/devices">← All devices</a> · <a href="/sessions?dst={{ device_id|urlencode }}">{{ recording_count }} recorded session{{ "" if recording_count == 1 else "s" }} to this device</a></p>
+
+<div class="card">
+  <h2>Identity</h2>
+  <dl>
+    <dt>Name</dt><dd>{{ device_name }}</dd>
+    <dt>Node ID</dt><dd><code>{{ device_id }}</code></dd>
+  </dl>
+</div>
+
+<div class="card">
+  <h2>Tailscale API details</h2>
+  {% if fields %}
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    {% for label, value in fields %}
+    <tr><td class="nowrap">{{ label }}</td><td><code>{{ value }}</code></td></tr>
+    {% endfor %}
+  </table>
+  {% elif not api_enabled %}
+  <p class="muted">The Tailscale API is not configured. Set <code>TS_OAUTH_CLIENT_ID</code> and <code>TS_OAUTH_CLIENT_SECRET</code> and refresh device names in Settings to see the full device record.</p>
+  {% else %}
+  <p class="muted">The Tailscale API has not returned this device yet. Refresh device names in Settings, or check that the OAuth client can read devices.</p>
+  {% endif %}
+</div>
+{% endblock %}

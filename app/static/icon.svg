@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Tailwatch</title>
+  <defs>
+    <!-- Iris: the app's light and dark accent blues -->
+    <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7ea2ff"/>
+      <stop offset="60%" stop-color="#2f5fd0"/>
+      <stop offset="100%" stop-color="#1b2a5c"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Tile in the app's dark background colour -->
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#12151a"/>
+
+  <!-- Shield behind the tower and eye -->
+  <path d="M32 6 L52 13 L52 31 Q52 49 32 58 Q12 49 12 31 L12 13 Z"
+        fill="#2f5fd0" stroke="#7ea2ff" stroke-width="1.5" stroke-linejoin="round"/>
+
+  <!-- Tower: a tapering shaft with a crenellated summit -->
+  <path d="M22 52 L25 32 L25 27 L27 27 L27 24 L29 24 L29 27 L35 27 L35 24 L37 24 L37 27 L39 27 L39 32 L42 52 Z"
+        fill="#1b2a5c" stroke="#7ea2ff" stroke-width="1.2" stroke-linejoin="round"/>
+
+  <!-- The eye sits on the summit of the tower -->
+  <path d="M12 20 Q32 1 52 20 Q32 39 12 20 Z" fill="url(#iris)" stroke="#7ea2ff" stroke-width="1.5"/>
+
+  <!-- Slit pupil -->
+  <ellipse cx="32" cy="20" rx="3" ry="9" fill="#12151a"/>
+</svg>

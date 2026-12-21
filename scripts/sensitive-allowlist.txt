@@ -1,0 +1,70 @@
+# Allowlist for scripts/scan_sensitive.py
+#
+# One entry per line, fields separated by "::":
+#
+#     rule-id :: path-glob :: value-regex :: reason
+#
+#   rule-id      a rule id from the scanner's output, or * for any rule.
+#   path-glob    fnmatch pattern against the repo-relative path, or * for any.
+#                "(commit metadata)" is the pseudo-path for author identities.
+#   value-regex  must fullmatch the exact text the scanner printed as "match:".
+#                Leave empty to allow every value of that rule at that path.
+#                "|" is free to use here; that is why the separator is "::".
+#   reason       free text; say why this is safe to publish.
+#
+# Keep entries as narrow as the finding: allow the placeholder value, not the
+# whole rule, so a real hostname or key in the same file still fails the scan.
+# The scanner lists entries that matched nothing, which is how a stale entry
+# gets noticed. Never add a real credential, address or person here - an entry
+# is an assertion that the value is a placeholder.
+
+# --- documented deployment paths -------------------------------------------
+# Compose mounts and the deploy script use fixed, documented directories; they
+# are the defaults the README tells people to use, not one host's layout.
+# "tailscale-ssh-audit" only appears in commits from before the rename.
+host-deploy-path :: * :: /opt/(tsrecorder|tailwatch|tailscale-ssh-audit) :: documented default directories
+
+# --- documentation and test addresses --------------------------------------
+# 100.100.100.100 (MagicDNS) and the TEST-NET ranges are allowed by the scanner
+# itself; these are the remaining placeholders.
+host-public-ip :: tailscale/resolv.conf :: 9\.9\.9\.9 :: Quad9, the documented public resolver fallback
+host-tailscale-ip :: wazuh/agent-localfile.xml :: 100\.64\.0\.10 :: first address of the Tailscale range, shown as an example <allowed-ips>
+host-tailscale-ip :: tests/* :: 100\.90\.1\.2 :: test fixture address
+
+# --- documentation and test tailnet names ----------------------------------
+host-tailnet-name :: * :: ([A-Za-z0-9-]+\.)?(example|tail1234)\.ts\.net :: placeholder tailnets used throughout the docs and tests
+host-tailnet-name :: tests/test_app.py :: no-id\.ts\.net :: fixture for a node with no id
+
+# --- documentation and test node ids ---------------------------------------
+host-tailscale-node-id :: * :: n(SAMPLEdst11|EXAMPLE11)CNTRL :: placeholder node ids in the sample recording and docs
+
+# --- test fixtures ---------------------------------------------------------
+pii-email :: tests/test_app.py :: (bob@other\.org|eve@evil\.com) :: fixtures for the OIDC allow-list tests
+pii-home-path :: tests/test_castparser.py :: /home/alice :: fixture home directory of the fictional user "alice"
+
+# --- bot identities in the commit history ----------------------------------
+# Not people. Human identities are deliberately NOT allowlisted here: whether
+# they ship is the decision scripts/publish-public.sh makes you take, and the
+# identity you publish under is passed with --allow-identity instead of being
+# written into this file.
+pii-git-identity :: (commit metadata) :: GitHub <noreply@github\.com> :: GitHub's web-UI committer
+pii-git-identity :: (commit metadata) :: dependabot\[bot\] <[0-9]+\+dependabot\[bot\]@users\.noreply\.github\.com> :: Dependabot
+
+# --- the scanner's own tests -----------------------------------------------
+# tests/test_scan_sensitive.py plants secret-shaped fixtures on purpose: that
+# is what it tests. Every value is spelled out, so a NEW secret-shaped string
+# added to that file still fails the scan until someone looks at it.
+host-private-ip :: tests/test_scan_sensitive.py :: 10\.1\.2\.3 :: fixture value
+host-public-ip :: tests/test_scan_sensitive.py :: 9\.9\.9\.9 :: fixture value
+host-tailnet-name :: tests/test_scan_sensitive.py :: wazuh\.acmecorp\.ts\.net :: fixture value
+host-tailscale-ip :: tests/test_scan_sensitive.py :: 100\.88\.4\.17 :: fixture value
+host-tailscale-node-id :: tests/test_scan_sensitive.py :: nAbCdEf123CNTRL :: fixture value
+host-windows-path :: tests/test_scan_sensitive.py :: (C:\\Users\\someone|C:\\Users\\someone\\dev) :: fixture value
+pii-email :: tests/test_scan_sensitive.py :: (a@b\.io|c@d\.io|e@f\.io|ops@acmecorp\.io) :: fixture value
+pii-home-path :: tests/test_scan_sensitive.py :: (/Users/someone|/home/someone|C:\\Users\\someone) :: fixture value
+secret-assignment :: tests/test_scan_sensitive.py :: (ADMIN_PASSWORD=hunter2hunter2"|ADMIN_PASSWORD=hunter2hunter2\\n"|OIDC_CLIENT_SECRET="aVeryRealLookingSecret1234"|SECRET_KEY=Zm9vYmFyYmF6cXV4MTIzNDU2"|TS_AUTHKEY=tskey\-auth\-kAbCdEf1CNTRL\-9xQwErTyUiOp"|TS_OAUTH_CLIENT_ID=\\nTS_OAUTH_CLIENT_SECRET=\\n"\)) :: fixture value
+secret-aws-key :: tests/test_scan_sensitive.py :: AKIAIOSFODNN7EXAMPLE :: fixture value
+secret-generic-token :: tests/test_scan_sensitive.py :: api_key:\ 'AbCdEf0123456789AbCdEf' :: fixture value
+secret-github-token :: tests/test_scan_sensitive.py :: ghp_0123456789abcdefghijklmnopqrstuvwxyz :: fixture value
+secret-private-key :: tests/test_scan_sensitive.py :: \-\-\-\-\-BEGIN\ OPENSSH\ PRIVATE\ KEY\-\-\-\-\- :: fixture value
+secret-tailscale-key :: tests/test_scan_sensitive.py :: tskey\-auth\-kAbCdEf1CNTRL :: fixture value

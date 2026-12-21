@@ -1,0 +1,111 @@
+<!--
+  Wazuh rules for tailwatch events.
+  Install on the manager as /var/ossec/etc/rules/tailwatch_rules.xml and restart it.
+  Test with /var/ossec/bin/wazuh-logtest by pasting a line from the JSON file.
+
+  Events are decoded by the built-in JSON decoder; fields: integration, event_type,
+  event_time, session_id, connection_id, src_node, src_user, src_tags, dst_node, dst_node_id,
+  ssh_user, local_user, command_seq, command, capture_method, recording.
+
+  Regexes avoid literal <, > and & (written \x3c, \x3e, \x26) to stay XML-safe.
+  Rule IDs 100500-100599; change them if they collide with your local rules.
+-->
+<group name="tailscale,tailwatch,">
+
+  <rule id="100500" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^tailwatch$</field>
+    <description>Tailscale SSH: $(src_user) ran on $(dst_node_id) as $(ssh_user): $(command)</description>
+  </rule>
+
+  <rule id="100501" level="5">
+    <if_sid>100500</if_sid>
+    <field name="ssh_user">^root$</field>
+    <description>Tailscale SSH: command run as root by $(src_user): $(command)</description>
+  </rule>
+
+  <rule id="100510" level="12">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)\b(curl|wget|fetch)\b[^|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b</field>
+    <description>Tailscale SSH: download piped into a shell by $(src_user): $(command)</description>
+    <mitre><id>T1059.004</id><id>T1105</id></mitre>
+  </rule>
+
+  <rule id="100511" level="12">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(/dev/(tcp|udp)/|\b(nc|ncat|netcat)\b.*\s-\w*e\b|\bsocat\b.*\bexec:|\b(ba)?sh\s+-i\b.*\x3e\x26|\bmkfifo\b.*\b(nc|ncat)\b)</field>
+    <description>Tailscale SSH: possible reverse shell by $(src_user): $(command)</description>
+    <mitre><id>T1059.004</id></mitre>
+  </rule>
+
+  <rule id="100512" level="10">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)\bbase64\b\s+(-d|--decode)\b.*\|\s*(sudo\s+)?(ba|z|da)?sh\b</field>
+    <description>Tailscale SSH: base64-decoded content piped into a shell by $(src_user): $(command)</description>
+    <mitre><id>T1027</id><id>T1140</id></mitre>
+  </rule>
+
+  <rule id="100513" level="10">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\bhistory\s+-c\b|\bunset\s+HISTFILE\b|\bHIST(FILE)?SIZE=0\b|\bHISTFILE=/dev/null\b|\x3e\s*~?/?\S*\.(bash|zsh)_history\b|\b(rm|shred)\b.*\.(bash|zsh)_history\b)</field>
+    <description>Tailscale SSH: shell history tampering by $(src_user): $(command)</description>
+    <mitre><id>T1070.003</id></mitre>
+  </rule>
+
+  <rule id="100514" level="10">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\b(rm|shred|truncate)\b.*\s/var/log/|\x3e\s*/var/log/\S+|\bjournalctl\b.*--vacuum|\b(rm|shred)\b.*\b(wtmp|btmp|lastlog|auth\.log|secure)\b)</field>
+    <description>Tailscale SSH: log deletion or clearing by $(src_user): $(command)</description>
+    <mitre><id>T1070.002</id></mitre>
+  </rule>
+
+  <rule id="100515" level="8">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(/etc/(shadow|gshadow|sudoers)\b|\.ssh/id_(rsa|ed25519|ecdsa|dsa)\b|\.aws/credentials\b|\.kube/config\b|\.docker/config\.json\b|/etc/krb5\.keytab\b)</field>
+    <description>Tailscale SSH: credential file accessed by $(src_user): $(command)</description>
+    <mitre><id>T1552.001</id><id>T1003.008</id></mitre>
+  </rule>
+
+  <rule id="100516" level="8">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\b(useradd|adduser)\b|\busermod\b.*\s-\w*G\b.*\b(sudo|wheel|admin)\b|\bgpasswd\b.*\s-a\b|\bvisudo\b|\bpasswd\s+\w+)</field>
+    <description>Tailscale SSH: account or privilege change by $(src_user): $(command)</description>
+    <mitre><id>T1136.001</id><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100517" level="8">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\bcrontab\s+-(e|r)\b|\s/etc/cron|\bauthorized_keys\b|\bsystemctl\b.*\benable\b|/etc/systemd/system/|/etc/rc\.local\b|/etc/ld\.so\.preload\b)</field>
+    <description>Tailscale SSH: possible persistence change by $(src_user): $(command)</description>
+    <mitre><id>T1053.003</id><id>T1098.004</id><id>T1543.002</id></mitre>
+  </rule>
+
+  <rule id="100518" level="12">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\b(systemctl|service)\b.*\b(stop|disable|mask)\b.*\b(wazuh|auditd|falco|osquery|crowdstrike|falcon|tailscaled|rsyslog|apparmor|firewalld|ufw)|\bsetenforce\s+0\b|\bufw\s+disable\b|\biptables\s+-F\b|\bauditctl\s+-e\s*0\b|\btailscale\s+(down|logout)\b)</field>
+    <description>Tailscale SSH: security tooling disabled by $(src_user): $(command)</description>
+    <mitre><id>T1562.001</id><id>T1562.004</id></mitre>
+  </rule>
+
+  <rule id="100519" level="7">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(^|[\s;|/])(nmap|masscan|zmap|linpeas(\.sh)?|linenum(\.sh)?|pspy\d*|chisel|ligolo|mimipenguin|hydra|john|hashcat)(\s|$)</field>
+    <description>Tailscale SSH: discovery or attack tool run by $(src_user): $(command)</description>
+    <mitre><id>T1046</id><id>T1082</id></mitre>
+  </rule>
+
+  <rule id="100520" level="8">
+    <if_sid>100500</if_sid>
+    <field name="command" type="pcre2">(?i)(\bchmod\b.*\s(\+s|u\+s|[2467][0-7]{3})\s|\bsetcap\b|\bchattr\s+\+i\b)</field>
+    <description>Tailscale SSH: setuid/capability/immutable change by $(src_user): $(command)</description>
+    <mitre><id>T1548.001</id></mitre>
+  </rule>
+
+  <!-- Burst of commands in one session: scripted activity. -->
+  <rule id="100530" level="8" frequency="40" timeframe="60">
+    <if_matched_sid>100500</if_matched_sid>
+    <same_field>session_id</same_field>
+    <description>Tailscale SSH: 40+ commands within 60s in one session (scripted activity?)</description>
+  </rule>
+
+</group>

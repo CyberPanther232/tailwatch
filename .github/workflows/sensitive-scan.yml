@@ -1,0 +1,40 @@
+name: Sensitive data
+
+# Backstop for scripts/publish-public.sh, which is where publishing is actually
+# gated. This job catches a secret or a real hostname that reached the private
+# repository, before anyone tries to publish it.
+#
+#   files    every finding fails the job, placeholders excepted (allowlist).
+#   history  only "block" findings fail - a credential or home-directory path
+#            that is still reachable in an old commit. Author identities are a
+#            "review" finding and are expected here: this repository is private
+#            and its history is not what gets published.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the history scan needs every commit
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Scan the files
+        run: python scripts/scan_sensitive.py --mode tree --no-worktree
+
+      - name: Scan the history for credentials
+        run: |
+          python scripts/scan_sensitive.py --mode history --no-worktree \
+            --fail-on block

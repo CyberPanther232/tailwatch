@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Sessions{% endblock %}
+{% block content %}
+<h1>SSH sessions</h1>
+{% include "_filters.html" %}
+<p class="count">
+  {{ sessions|length }} session{{ "" if sessions|length == 1 else "s" }}{% if f.active %} match{{ "es" if sessions|length == 1 else "" }} the filters{% endif %}{% if sessions|length == page_size %}; showing the newest {{ page_size }}{% endif %}
+</p>
+<table>
+  <tr><th>Started (UTC)</th><th>Destination node</th><th>SSH user</th><th>Connected by</th><th class="num">Commands</th></tr>
+  {% for s in sessions %}
+  <tr>
+    <td class="nowrap"><a href="/sessions/{{ s.id }}">{{ s.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</a></td>
+    <td>
+      {% if s.dst_node_id %}<a href="?dst={{ s.dst_node_id|urlencode }}">{{ names.get(s.dst_node_id) or s.dst_node_id }}</a>
+      {% if names.get(s.dst_node_id) %}<br><span class="muted">{{ s.dst_node_id }}</span>{% endif %}{% else %}—{% endif %}
+    </td>
+    <td>{{ s.ssh_user or "—" }}{% if s.local_user and s.local_user != s.ssh_user %} <span class="muted">→ {{ s.local_user }}</span>{% endif %}</td>
+    <td>{{ s.src_user or "—" }}<br><span class="muted">{{ s.src_node or s.src_tags or "" }}</span></td>
+    <td class="num">{{ s.command_count }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">
+    {% if f.active %}No sessions match these filters.{% else %}No sessions yet. Recordings are read from <code>{{ settings.recordings_dir }}</code>.{% endif %}
+  </td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

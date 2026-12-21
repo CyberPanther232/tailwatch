@@ -1,0 +1,64 @@
+# Dependabot: weekly update pull requests for everything this project pulls in.
+# Each PR runs the test job; merging to main deploys.
+#
+# Security updates (PRs opened as soon as a vulnerability is published) are
+# switched on in the repository settings, not here:
+#   Settings -> Advanced Security -> Dependabot alerts + Dependabot security updates
+# They use the labels, commit prefix and groups configured below.
+version: 2
+
+updates:
+  # Python packages in requirements.txt
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: [dependencies, python]
+    commit-message:
+      prefix: deps
+    groups:
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      python-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+
+  # Base image in the Dockerfile
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: deps
+    ignore:
+      # Stay on Python 3.12; move to a new Python release deliberately.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Images in docker-compose.yml
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: deps
+
+  # Actions used by the workflow
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, ci]
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

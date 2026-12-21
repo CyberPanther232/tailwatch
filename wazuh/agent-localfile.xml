@@ -1,0 +1,22 @@
+<!--
+  Option A (recommended): a Wazuh agent on the host running this app tails the JSON file.
+  Add inside <ossec_config> in /var/ossec/etc/ossec.conf on that agent, point
+  <location> at WAZUH_LOG_PATH, then restart the agent.
+-->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/tailwatch/tailscale-ssh.json</location>
+</localfile>
+
+<!--
+  Option B: no agent; the app sends syslog to the manager (WAZUH_SYSLOG_HOST).
+  Add inside <ossec_config> in /var/ossec/etc/ossec.conf on the MANAGER and
+  restrict allowed-ips to the address of the host running this app.
+
+<remote>
+  <connection>syslog</connection>
+  <port>514</port>
+  <protocol>udp</protocol>
+  <allowed-ips>100.64.0.10</allowed-ips>
+</remote>
+-->
