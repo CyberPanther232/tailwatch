@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<title>{% block title %}Home{% endblock %} · Tailwatch</title>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --text:#1c2128; --muted:#667080; --line:#dde1e7; --accent:#2f5fd0; --code:#eef1f5; --warn:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151a; --panel:#1b2028; --text:#e4e8ee; --muted:#93a0b1; --line:#2c333d; --accent:#7ea2ff; --code:#252c36; --warn:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; align-items:center; gap:20px; padding:12px 24px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header strong { margin-right:auto; }
+  header .brand { display:flex; align-items:center; gap:8px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  main { max-width:1200px; margin:24px auto; padding:0 24px; }
+  h1 { font-size:20px; margin:0 0 16px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  code { font:13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:2px 6px; border-radius:4px; white-space:pre-wrap; word-break:break-word; }
+  .muted { color:var(--muted); } .nowrap { white-space:nowrap; } .num { text-align:right; }
+  .tag { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:10px; padding:1px 7px; white-space:nowrap; }
+  form.filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end;
+    background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
+  form.filters label { display:grid; gap:4px; font-size:12px; color:var(--muted); min-width:0; }
+  form.filters label.wide { grid-column:span 2; }
+  form.filters .actions { display:flex; gap:14px; align-items:center; }
+  @media (max-width:520px) { form.filters label.wide { grid-column:auto; } }
+  select { font:inherit; padding:7px 11px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); width:100%; }
+  form.filters input { width:100%; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  pre { font:13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:10px 12px; border-radius:6px;
+    overflow-x:auto; margin:8px 0 4px; white-space:pre-wrap; word-break:break-word; }
+  ol.steps { margin:0; padding-left:22px; } ol.steps li { margin-bottom:14px; } ol.steps li:last-child { margin-bottom:0; }
+  .pill { font-size:11px; border-radius:10px; padding:1px 8px; margin-right:6px; border:1px solid var(--line); }
+  .pill.on { color:#1a7f37; border-color:#1a7f37; } .pill.off { color:var(--muted); }
+  .notice { border:1px solid var(--line); border-left-width:4px; border-radius:6px; padding:10px 14px; background:var(--panel); }
+  .notice.ok { border-left-color:#1a7f37; } .notice.bad { border-left-color:var(--warn); }
+  form.inline { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  details summary { cursor:pointer; color:var(--accent); }
+  .count { color:var(--muted); font-size:13px; margin:0 0 10px; }
+  input, button { font:inherit; padding:7px 11px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); }
+  input[type=search], input[type=text], input[type=password] { flex:1; min-width:0; }
+  button { cursor:pointer; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#10131a; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 20px; margin:0; } dt { color:var(--muted); } dd { margin:0; word-break:break-word; }
+  .error { color:var(--warn); margin:0 0 12px; }
+  .login { max-width:360px; margin:10vh auto; } .login form { display:grid; gap:10px; } .login .or { text-align:center; color:var(--muted); margin:14px 0; }
+  .login a.sso { display:block; text-align:center; padding:8px; border:1px solid var(--line); border-radius:6px; }
+</style>
+</head>
+<body>
+{% if user %}
+<header>
+  <strong class="brand"><img src="/static/icon.svg" alt="" width="28" height="28">Tailwatch</strong>
+  <a href="/sessions">Sessions</a>
+  <a href="/commands">Commands</a>
+  <a href="/devices">Devices</a>
+  <a href="/wazuh">Wazuh</a>
+  <a href="/settings">Settings</a>
+  <span class="muted">{{ user.name }}</span>
+  <form method="post" action="/logout"><button>Sign out</button></form>
+</header>
+{% endif %}
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

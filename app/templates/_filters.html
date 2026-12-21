@@ -1,0 +1,39 @@
+<form class="filters" method="get">
+  <label>Destination node
+    <select name="dst">
+      <option value="">All nodes</option>
+      {% for node_id, label in options.dst %}
+      <option value="{{ node_id }}" {% if f.dst == node_id %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>SSH user
+    <select name="ssh_user">
+      <option value="">Any</option>
+      {% for value in options.ssh_user %}
+      <option value="{{ value }}" {% if f.ssh_user == value %}selected{% endif %}>{{ value }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Connected by
+    <select name="src_user">
+      <option value="">Anyone</option>
+      {% for value in options.src_user %}
+      <option value="{{ value }}" {% if f.src_user == value %}selected{% endif %}>{{ value }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>From (UTC)
+    <input type="date" name="date_from" value="{{ f.date_from }}">
+  </label>
+  <label>To (UTC)
+    <input type="date" name="date_to" value="{{ f.date_to }}">
+  </label>
+  <label class="wide">Command contains
+    <input type="search" name="q" value="{{ f.q }}" placeholder="e.g. curl, sudo, /etc/shadow">
+  </label>
+  <div class="actions">
+    <button class="primary">Apply</button>
+    {% if f.active %}<a href="{{ request.url.path }}">Clear</a>{% endif %}
+  </div>
+</form>

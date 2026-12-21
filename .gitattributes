@@ -1,0 +1,9 @@
+# This project is deployed on Linux and some of its files are mounted straight
+# into containers, where CRLF breaks them: glibc ignores a resolv.conf line
+# reading "nameserver 100.100.100.100\r", and /bin/sh cannot run a script whose
+# shebang ends in \r. core.autocrlf=true on Windows would introduce both on
+# checkout, so pin these to LF.
+*.sh                  text eol=lf
+Dockerfile            text eol=lf
+tailscale/resolv.conf text eol=lf
+.githooks/*           text eol=lf

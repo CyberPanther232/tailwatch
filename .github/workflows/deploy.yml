@@ -1,0 +1,94 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+
+  # Copies the repository to the Docker host over the tailnet and rebuilds the
+  # stack. Skipped until the DEPLOY_HOST repository variable is set.
+  #
+  # Repository variables: DEPLOY_HOST (tailnet name of the host), DEPLOY_USER,
+  #                       DEPLOY_PATH (e.g. /opt/tailwatch)
+  # Repository secrets:   TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET (OAuth client that
+  #                       may create auth keys for tag:ci)
+  # The host must run Tailscale SSH and the tailnet policy must let tag:ci SSH
+  # to it as DEPLOY_USER with action "accept". .env and data/ on the host are
+  # never touched.
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      SSH_OPTS: -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20
+    steps:
+      - uses: actions/checkout@v7
+
+      # --accept-dns=false: the runner must keep its own DNS. With the tailnet's
+      # DNS servers (which tag:ci may not reach) it can no longer resolve GitHub,
+      # and the job hangs "in progress" after its last step.
+      - name: Join the tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          args: --accept-dns=false
+
+      # Without tailnet DNS the host's name does not resolve, so look up its
+      # tailnet IP address instead.
+      - name: Find the host's tailnet address
+        run: |
+          addr=$(sudo tailscale ip -4 "$DEPLOY_HOST" 2>/dev/null \
+              || sudo tailscale ip -4 "${DEPLOY_HOST%%.*}" 2>/dev/null) || true
+          if [ -z "$addr" ]; then
+            echo "::error::$DEPLOY_HOST is not visible to this runner. Check DEPLOY_HOST and the tailnet grant for tag:ci."
+            sudo tailscale status || true
+            exit 1
+          fi
+          echo "DEPLOY_TARGET=$DEPLOY_USER@$addr" >> "$GITHUB_ENV"
+
+      - name: Copy files
+        run: |
+          rsync -az --delete -e "ssh $SSH_OPTS" \
+            --exclude .git --exclude .github --exclude .env --exclude data/ \
+            --exclude tests/ --exclude sample-recordings/ --exclude .venv \
+            ./ "$DEPLOY_TARGET:$DEPLOY_PATH/"
+
+      - name: Rebuild and restart
+        run: |
+          ssh $SSH_OPTS "$DEPLOY_TARGET" \
+            "cd '$DEPLOY_PATH' && docker compose up -d --build --remove-orphans"
+
+      # The app needs a few seconds to start; failed attempts are expected and quiet.
+      - name: Health check
+        run: |
+          ssh $SSH_OPTS "$DEPLOY_TARGET" "cd '$DEPLOY_PATH' && for i in 1 2 3 4 5 6 7 8; do sleep 3; \
+            if docker compose exec -T audit python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)\" 2>/dev/null; \
+            then echo 'Tailwatch is healthy.'; exit 0; fi; \
+            echo \"Not ready yet (attempt \$i of 8)\"; done; \
+            docker compose logs --tail 40 audit; exit 1"

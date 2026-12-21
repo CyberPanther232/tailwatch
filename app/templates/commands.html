@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Commands{% endblock %}
+{% block content %}
+<h1>Commands</h1>
+{% include "_filters.html" %}
+<p class="count">
+  {{ rows|length }} command{{ "" if rows|length == 1 else "s" }}{% if f.active %} match{{ "es" if rows|length == 1 else "" }} the filters{% endif %}{% if rows|length == page_size %}; showing the newest {{ page_size }}{% endif %}
+</p>
+<table>
+  <tr><th>Time (UTC)</th><th>Destination node</th><th>SSH user</th><th>Connected by</th><th>Command</th></tr>
+  {% for c, s in rows %}
+  <tr>
+    <td class="nowrap"><a href="/sessions/{{ s.id }}">{{ c.executed_at.strftime("%Y-%m-%d %H:%M:%S") }}</a></td>
+    <td>{{ names.get(s.dst_node_id) or s.dst_node_id or "—" }}</td>
+    <td>{{ s.ssh_user or "—" }}</td>
+    <td>{{ s.src_user or s.src_node or "—" }}</td>
+    <td><code>{{ c.command }}</code></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">{% if f.active %}No commands match these filters.{% else %}No commands yet.{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

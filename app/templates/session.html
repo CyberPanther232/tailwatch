@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Session {{ rec.id }}{% endblock %}
+{% block content %}
+<h1>Session {{ rec.id }}</h1>
+<div class="card">
+  <dl>
+    <dt>Started (UTC)</dt><dd>{{ rec.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
+    <dt>Last activity</dt><dd>{{ rec.last_activity_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
+    <dt>Source user</dt><dd>{{ rec.src_user or "—" }}</dd>
+    <dt>Source node</dt><dd>{{ rec.src_node or "—" }}{% if rec.src_tags %} <span class="muted">({{ rec.src_tags }})</span>{% endif %}</dd>
+    <dt>Destination node</dt><dd>{% if rec.dst_node_id %}<a href="/sessions?dst={{ rec.dst_node_id|urlencode }}">{{ names.get(rec.dst_node_id) or rec.dst_node_id }}</a>{% if names.get(rec.dst_node_id) %} <span class="muted">({{ rec.dst_node_id }})</span>{% endif %}{% else %}—{% endif %}</dd>
+    <dt>SSH user / local user</dt><dd>{{ rec.ssh_user or "—" }} / {{ rec.local_user or "—" }}</dd>
+    <dt>Connection ID</dt><dd>{{ rec.connection_id or "—" }}</dd>
+    <dt>Recording</dt><dd>{{ rec.path }}</dd>
+  </dl>
+</div>
+<table>
+  <tr><th>#</th><th>Time (UTC)</th><th>Command</th><th>Captured by</th><th>Wazuh</th></tr>
+  {% for c in commands %}
+  <tr>
+    <td class="muted">{{ c.seq + 1 }}</td>
+    <td class="nowrap">{{ c.executed_at.strftime("%H:%M:%S") }} <span class="muted">+{{ "%.1f"|format(c.offset) }}s</span></td>
+    <td><code>{{ c.command }}</code></td>
+    <td><span class="tag">{{ c.method }}</span></td>
+    <td class="muted">{{ "sent" if c.forwarded_at else "pending" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">No commands were detected in this session.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

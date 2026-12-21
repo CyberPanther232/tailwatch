@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+
+{% if flash %}
+<p class="notice {{ 'ok' if flash[0] == 'ok' else 'bad' }}">{{ flash[1] }}</p>
+{% endif %}
+
+<div class="card">
+  <h2>Recordings</h2>
+  <dl>
+    <dt>Directory</dt><dd><code>{{ recordings_dir }}</code></dd>
+    <dt>Background scan</dt><dd>{{ "every few seconds" if ingest_enabled else "disabled" }}</dd>
+    <dt>Recordings in database</dt><dd>{{ recording_count }}</dd>
+  </dl>
+  <form class="inline" method="post" action="/settings/refresh-recordings">
+    <button class="primary">Rescan recordings now</button>
+    <span class="muted">Reads new recordings and new output from sessions still in progress.</span>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Destination node names</h2>
+  <dl>
+    <dt>Tailscale API</dt><dd>{% if api_enabled %}<span class="pill on">configured</span>{% else %}<span class="pill off">not configured</span> <span class="muted">set TS_OAUTH_CLIENT_ID and TS_OAUTH_CLIENT_SECRET</span>{% endif %}</dd>
+    <dt>Unresolved node IDs</dt><dd>{{ unresolved }}</dd>
+    <dt>Last device lookup</dt><dd>{{ last_lookup.strftime("%Y-%m-%d %H:%M:%S") + " UTC" if last_lookup else "never" }}</dd>
+  </dl>
+  <form class="inline" method="post" action="/settings/refresh-devices">
+    <button class="primary" {% if not api_enabled %}disabled{% endif %}>Refresh device names now</button>
+    <span class="muted">Fetches every device name from the Tailscale API, including names that have changed.</span>
+  </form>
+</div>
+{% endblock %}

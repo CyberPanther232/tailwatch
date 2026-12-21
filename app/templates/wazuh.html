@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Wazuh setup{% endblock %}
+{% block content %}
+<h1>Wazuh setup</h1>
+
+{% if test == "sent" %}<p class="notice ok">Test event sent. Look for rule 100500 in Wazuh; over UDP, delivery cannot be confirmed from here.</p>{% endif %}
+{% if test == "failed" %}<p class="notice bad">The test event could not be written or sent.{% if last_error %} {{ last_error }}{% else %} Check the application log.{% endif %}</p>{% endif %}
+{% if test == "disabled" %}<p class="notice bad">No output is configured, so nothing was sent.</p>{% endif %}
+
+<div class="card">
+  <h2>Current status</h2>
+  <dl>
+    <dt>Syslog to manager</dt>
+    <dd>{% if settings.wazuh_syslog_host %}<span class="pill on">on</span> {{ settings.wazuh_syslog_host }}:{{ settings.wazuh_syslog_port }} over {{ settings.wazuh_syslog_protocol|upper }}{% if resolved and resolved != settings.wazuh_syslog_host %} <span class="muted">(resolves to {{ resolved }})</span>{% endif %}{% else %}<span class="pill off">off</span> set <code>WAZUH_SYSLOG_HOST</code> to enable{% endif %}</dd>
+    <dt>JSON file for an agent</dt>
+    <dd>{% if settings.wazuh_log_path %}<span class="pill on">on</span> <code>{{ settings.wazuh_log_path }}</code>{% else %}<span class="pill off">off</span> set <code>WAZUH_LOG_PATH</code> to enable{% endif %}</dd>
+    <dt>Commands forwarded</dt><dd>{{ forwarded }}</dd>
+    <dt>Waiting to be forwarded</dt><dd>{{ pending }}{% if pending and not enabled %} <span class="muted">(no output configured)</span>{% endif %}</dd>
+    {% if last_error and test != "failed" %}<dt>Last error</dt><dd class="bad">{{ last_error }}</dd>{% endif %}
+  </dl>
+  <form method="post" action="/wazuh/test" class="inline">
+    <button {% if not enabled %}disabled{% endif %}>Send a test event</button>
+    <span class="muted">Sends one event with <code>event_type: "test"</code> through every enabled output.</span>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Remote ingestion over syslog</h2>
+  <p class="muted">Tailwatch sends each command straight to the Wazuh manager. No agent is needed on the Tailwatch host.</p>
+  <ol class="steps">
+    <li>
+      <strong>Open a syslog listener on the Wazuh manager.</strong>
+      Add this inside <code>&lt;ossec_config&gt;</code> in <code>/var/ossec/etc/ossec.conf</code>. Set
+      <code>allowed-ips</code> to the address Tailwatch's traffic arrives from, which is normally the Tailscale IP of the
+      machine running Tailwatch. Port 1514 is already used by Wazuh agents, so the listener needs its own port.
+<pre>&lt;remote&gt;
+  &lt;connection&gt;syslog&lt;/connection&gt;
+  &lt;port&gt;{{ port }}&lt;/port&gt;
+  &lt;protocol&gt;{{ protocol }}&lt;/protocol&gt;
+  &lt;allowed-ips&gt;100.x.y.z&lt;/allowed-ips&gt;
+&lt;/remote&gt;</pre>
+    </li>
+    <li>
+      <strong>Allow the traffic in your tailnet policy.</strong>
+      The machine running Tailwatch must be able to reach the manager on that port. Add a grant like this, using the tags
+      of your own machines:
+<pre>{
+  "src": ["tag:server"],
+  "dst": ["tag:siem"],
+  "ip":  ["{{ protocol }}:{{ port }}"],
+},</pre>
+    </li>
+    <li>
+      <strong>Point Tailwatch at the manager.</strong>
+      Set these in Tailwatch's <code>.env</code>, then restart it with <code>docker compose up -d</code>.
+      Prefer the Tailscale IP: it needs no DNS and is the address
+      <code>allowed-ips</code> above expects. A tailnet name works only if the container can reach
+      MagicDNS &ndash; see "Syslog host cannot be resolved" in the README.
+<pre>WAZUH_SYSLOG_HOST=&lt;manager's Tailscale IP, e.g. 100.x.y.z&gt;
+WAZUH_SYSLOG_PORT={{ port }}
+WAZUH_SYSLOG_PROTOCOL={{ protocol }}</pre>
+    </li>
+    <li>
+      <strong>Install the detection rules on the manager.</strong>
+      <a href="/wazuh/rules.xml">Download tailwatch_rules.xml</a>{% if not rules %} <span class="muted">(not bundled with this build)</span>{% endif %},
+      copy it to the manager and run:
+<pre>sudo install -o wazuh -g wazuh -m 660 tailwatch_rules.xml /var/ossec/etc/rules/tailwatch_rules.xml
+sudo systemctl restart wazuh-manager</pre>
+      Rule 100500 records every command; rules 100510 to 100530 raise alerts for suspicious ones. If the IDs clash with
+      rules you already have, change them in the file first.
+    </li>
+    <li>
+      <strong>Check that it works.</strong>
+      Paste the sample event below into the rule tester on the manager; it should match rule 100500 or one of its children:
+<pre>sudo /var/ossec/bin/wazuh-logtest</pre>
+      Then press <em>Send a test event</em> above and search the Wazuh dashboard for
+      <code>rule.groups: tailwatch</code>. Rule 100500 is level 3, so make sure your view does not hide low-level alerts.
+    </li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>Alternative: a Wazuh agent reads the file</h2>
+  <p class="muted">Use this when a Wazuh agent already runs on the Tailwatch host. Delivery is more reliable than UDP syslog, because the agent buffers and retries.</p>
+  <ol class="steps">
+    <li>
+      <strong>Tell the agent to read the file.</strong>
+      Add this inside <code>&lt;ossec_config&gt;</code> in <code>/var/ossec/etc/ossec.conf</code> on the agent and restart
+      it. The path is the one on the host: with Docker Compose that is <code>data/wazuh/tailscale-ssh.json</code> inside
+      the Tailwatch directory.
+<pre>&lt;localfile&gt;
+  &lt;log_format&gt;json&lt;/log_format&gt;
+  &lt;location&gt;/opt/tailwatch/data/wazuh/tailscale-ssh.json&lt;/location&gt;
+&lt;/localfile&gt;</pre>
+    </li>
+    <li><strong>Install the rules and check</strong>, as in steps 4 and 5 above.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>Sample event</h2>
+  <p class="muted">{% if sample_is_real %}The most recent command recorded here.{% else %}An example; no commands have been recorded yet.{% endif %} Every event has exactly these fields.</p>
+<pre>{{ sample }}</pre>
+</div>
+
+{% if rules %}
+<div class="card">
+  <h2>Detection rules</h2>
+  <p class="muted">The contents of <a href="/wazuh/rules.xml">tailwatch_rules.xml</a>.</p>
+  <details><summary>Show rules</summary><pre>{{ rules }}</pre></details>
+</div>
+{% endif %}
+{% endblock %}
